@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Games Panel - ألعاب أونلاين مجانية</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, Arial, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; }
+    header { background: #1e293b; padding: 15px 20px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; align-items: center; border-bottom: 2px solid #38bdf8; position: sticky; top: 0; z-index: 100; }
+    header h1 { color: #38bdf8; font-size: 22px; }
+    #search { padding: 10px 15px; border-radius: 8px; border: none; width: 280px; max-width: 100%; font-size: 15px; }
+    .container { max-width: 1300px; margin: 20px auto; padding: 0 15px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+    .card { background: #1e293b; border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border: 1px solid #334155; }
+    .card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(56, 189, 248, 0.3); border-color: #38bdf8; }
+    .card img { width: 100%; height: 140px; object-fit: cover; background: #0f172a; }
+    .card-title { padding: 10px; font-size: 14px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #player-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 999; flex-direction: column; }
+    .player-bar { background: #1e293b; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .close-btn { background: #ef4444; color: white; border: none; padding: 8px 18px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 15px; }
+    iframe { flex: 1; width: 100%; border: none; }
+    .load-more { display: block; margin: 30px auto; padding: 12px 30px; background: #38bdf8; color: #0f172a; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎮 Games Panel</h1>
+    <input type="text" id="search" placeholder="ابحث عن لعبة..." oninput="filterGames()" />
+  </header>
+  <div class="container">
+    <div id="grid" class="grid"></div>
+    <button id="loadMoreBtn" class="load-more" onclick="renderMore()">عرض المزيد من الألعاب</button>
+  </div>
+  <div id="player-modal">
+    <div class="player-bar">
+      <span id="game-title" style="font-weight:bold; color:#38bdf8;"></span>
+      <button class="close-btn" onclick="closeGame()">إغلاق اللعبة ✖</button>
+    </div>
+    <iframe id="game-frame" allowfullscreen></iframe>
+  </div>
+  <script>
+    let allGames = [], filteredGames = [], shown = 0, step = 60;
+    fetch(encodeURIComponent('games (1).json'))
+      .then(r => r.json())
+      .then(data => {
+        allGames = Array.isArray(data) ? data : (data.games || Object.values(data));
+        filteredGames = allGames;
+        renderMore();
+      })
+      .catch(() => { document.getElementById('grid').innerHTML = '<p>جارٍ تحميل الألعاب...</p>'; });
+
+    function renderMore() {
+      const grid = document.getElementById('grid');
+      const slice = filteredGames.slice(shown, shown + step);
+      slice.forEach(g => {
+        const title = g.title  g.name  'لعبة';
+        const thumb = g.thumb  g.image  g.thumbnail  g.icon  '';
+        const url = g.url  g.link  g.embed  g.game_url  '';
+        if (!url) return;
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = <img src="${thumb}" loading="lazy" alt="${title}"><div class="card-title">${title}</div>;
+        card.onclick = () => openGame(title, url);
+        grid.appendChild(card);
+      });
+      shown += step;
+      document.getElementById('loadMoreBtn').style.display = shown >= filteredGames.length ? 'none' : 'block';
+    }
+function filterGames() {
+      const q = document.getElementById('search').value.toLowerCase();
+      filteredGames = allGames.filter(g => (g.title  g.name  '').toLowerCase().includes(q));
+      document.getElementById('grid').innerHTML = '';
+      shown = 0;
+      renderMore();
+    }
+
+    function openGame(title, url) {
+      document.getElementById('game-title').textContent = title;
+      document.getElementById('game-frame').src = url;
+      document.getElementById('player-modal').style.display = 'flex';
+    }
+
+    function closeGame() {
+      document.getElementById('game-frame').src = '';
+      document.getElementById('player-modal').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
