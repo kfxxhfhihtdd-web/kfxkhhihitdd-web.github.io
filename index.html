@@ -41,35 +41,68 @@
   </div>
   <script>
     let allGames = [], filteredGames = [], shown = 0, step = 60;
-    fetch(encodeURIComponent('games (1).json'))
+    fetch('./games%20(1).json')
       .then(r => r.json())
       .then(data => {
-        allGames = Array.isArray(data) ? data : (data.games || Object.values(data));
+        if (Array.isArray(data)) allGames = data;
+        else if (typeof data === 'object') {
+          const arrKey = Object.keys(data).find(k => Array.isArray(data[k]));
+          allGames = arrKey ? data[arrKey] : Object.values(data);
+        }
         filteredGames = allGames;
         renderMore();
       })
-      .catch(() => { document.getElementById('grid').innerHTML = '<p>جارٍ تحميل الألعاب...</p>'; });
+      .catch(e => { document.getElementById('grid').innerHTML = '<p style="text-align:center;">حدث خطأ في قراءة ملف الألعاب</p>'; });
 
-    function renderMore() {
+    function extractField(obj, keys, fallback) {
+      for (const k of keys) {
+        if (obj[k] && typeof obj[k] === 'string') return obj[k];
+      }
+      return fallback;
+    }
+
+    function findAnyUrl(obj, isImg) {
+      for (const val of Object.values(obj)) {
+        if (typeof val === 'string' && val.startsWith('http')) {
+          const lower = val.toLowerCase();
+          const looksLikeImg = /\.(jpg|jpeg|png|webp|gif)/.test(lower)  lower.includes('thumb')  lower.includes('img')  lower.includes('image')  lower.includes('icon');
+          if (isImg && looksLikeImg) return val;
+          if (!isImg && !looksLikeImg) return val;
+        }
+      }
+      return '';
+    }
+Placeholder
+Placeholder Ltd — Final name, honestly
+We build companies and the technology they run on. Yes, Placeholder is the real name.
+function renderMore() {
       const grid = document.getElementById('grid');
       const slice = filteredGames.slice(shown, shown + step);
       slice.forEach(g => {
-        const title = g.title  g.name  'لعبة';
-        const thumb = g.thumb  g.image  g.thumbnail  g.icon  '';
-        const url = g.url  g.link  g.embed  g.game_url  '';
+        if (!g || typeof g !== 'object') return;
+        const title = extractField(g, ['title', 'name', 'game_title', 'Title', 'Name'], 'لعبة أونلاين');
+        let thumb = extractField(g, ['thumb', 'thumbnail', 'image', 'img', 'icon', 'cover', 'banner', 'Thumb', 'Image'], '');
+        let url = extractField(g, ['url', 'game_url', 'link', 'embed', 'iframe', 'src', 'play_url', 'Url', 'Link'], '');
+        if (!thumb) thumb = findAnyUrl(g, true);
+        if (!url) url = findAnyUrl(g, false);
+        if (url && url.includes('<iframe')) {
+          const m = url.match(/src=["']([^"']+)["']/);
+          if (m) url = m[1];
+        }
         if (!url) return;
         const card = document.createElement('div');
         card.className = 'card';
-        card.innerHTML = <img src="${thumb}" loading="lazy" alt="${title}"><div class="card-title">${title}</div>;
+        card.innerHTML = <img src="${thumb}" loading="lazy" alt="${title}" onerror="this.src='https://placeholder.com'"><div class="card-title">${title}</div>;
         card.onclick = () => openGame(title, url);
         grid.appendChild(card);
       });
       shown += step;
       document.getElementById('loadMoreBtn').style.display = shown >= filteredGames.length ? 'none' : 'block';
     }
-function filterGames() {
+
+    function filterGames() {
       const q = document.getElementById('search').value.toLowerCase();
-      filteredGames = allGames.filter(g => (g.title  g.name  '').toLowerCase().includes(q));
+      filteredGames = allGames.filter(g => JSON.stringify(g).toLowerCase().includes(q));
       document.getElementById('grid').innerHTML = '';
       shown = 0;
       renderMore();
